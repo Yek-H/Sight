@@ -1,6 +1,6 @@
 # Code signing policy
 
-Sight v0.1.0 is unsigned. The project is preparing to apply to the SignPath Foundation.
+Sight v0.1.1 is unsigned. The project is preparing to apply to the SignPath Foundation.
 No sponsorship or certificate has been granted. We will identify signed releases in their release notes.
 
 ## Roles
@@ -18,6 +18,6 @@ We do not accept uploaded binaries for signing. A failed signing request blocks 
 ## Privacy
 
 Sight sends no information to other networked systems. It does not collect usage data, account details or keystroke logs.
-The three shortcuts use Windows RegisterHotKey. GitHub hosts downloads under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+GitHub hosts downloads under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 [Application draft and activation steps](docs/signpath-application.md)

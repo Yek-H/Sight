@@ -9,7 +9,7 @@ Use the [application form](https://signpath.org/apply) after reviewing the [term
 | Project | Sight |
 | Maintainer and repository owner | [Yek-H](https://github.com/Yek-H) |
 | Homepage and source | https://github.com/Yek-H/Sight |
-| Download | https://github.com/Yek-H/Sight/releases/tag/v0.1.0 |
+| Download | https://github.com/Yek-H/Sight/releases/tag/v0.1.1 |
 | License | [MIT](../LICENSE) |
 | Code signing policy and privacy | [SIGNING.md](../SIGNING.md) |
 | Build | [Windows workflow](../.github/workflows/windows.yml) on GitHub-hosted Windows x64 |
@@ -18,7 +18,7 @@ Use the [application form](https://signpath.org/apply) after reviewing the [term
 
 ## Suggested project description
 
-Sight is a portable, open-source Windows desktop utility that draws a centered, click-through square on the primary display. It uses Win32 and three registered hotkeys. It does not access game processes, inject code, collect user information or communicate over the network. The GitHub Actions build compiles C source and the Windows version resource with MSVC, then checks the actual window and its pixels. We seek signing for our own Sight.exe to let users verify the origin and integrity of public releases.
+Sight is a portable, open-source Windows desktop utility that draws a centered, click-through square on the primary display. It uses a Win32 message loop and leaves keyboard input untouched. It does not access game processes, inject code, collect user information or communicate over the network. The GitHub Actions build compiles C source and the Windows version resource with MSVC, then checks the actual window and its pixels. We seek signing for our own Sight.exe to let users verify the origin and integrity of public releases.
 
 ## Before applying
 

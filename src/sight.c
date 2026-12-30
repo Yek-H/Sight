@@ -2,8 +2,7 @@
 #include <windows.h>
 #include "geometry.h"
 
-enum { RESIZE = 1, TOGGLE, QUIT };
-static int width = 4;
+static const int width = 4;
 static HBRUSH green;
 
 static void center(HWND hwnd) {
@@ -24,18 +23,6 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM key, LPARAM data
         EndPaint(hwnd, &ps);
         return 0;
     }
-    case WM_HOTKEY:
-        if (key == QUIT) {
-            DestroyWindow(hwnd);
-        } else if (key == TOGGLE) {
-            center(hwnd);
-            ShowWindow(hwnd, IsWindowVisible(hwnd) ? SW_HIDE : SW_SHOWNOACTIVATE);
-        } else if (key == RESIZE) {
-            width = sight_next(width);
-            center(hwnd);
-            InvalidateRect(hwnd, NULL, FALSE);
-        }
-        return 0;
     case WM_DISPLAYCHANGE:
     case WM_DPICHANGED:
         center(hwnd);
@@ -65,15 +52,6 @@ static int run(HINSTANCE instance) {
         DestroyWindow(hwnd);
         return 1;
     }
-    for (int id = RESIZE; id <= QUIT; ++id) {
-        if (!RegisterHotKey(hwnd, id, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
-                            (UINT)('7' + id - RESIZE))) {
-            DestroyWindow(hwnd);
-            MessageBoxW(NULL, L"Close any other copy of Sight and check that Ctrl+Shift+7, 8 and 9 are available.",
-                        L"Sight", MB_OK | MB_ICONWARNING);
-            return 2;
-        }
-    }
     center(hwnd);
     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     MSG message;
@@ -88,6 +66,9 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE previous, _In_ P
     (void)previous;
     (void)args;
     (void)show;
+    // Reopening Sight closes the existing marker without reserving any keys.
+    HWND current = FindWindowW(L"SightOverlay", L"Sight");
+    if (current) return PostMessageW(current, WM_CLOSE, 0, 0) ? 0 : 1;
     SetProcessDPIAware();
     green = CreateSolidBrush(RGB(0, 255, 0));
     if (!green) return 1;

@@ -36,6 +36,7 @@ int main(void) {
     PROCESS_INFORMATION child = {0};
     startup.cb = sizeof(startup);
     SetProcessDPIAware();
+    if (FindWindowW(L"SightOverlay", L"Sight")) return 6;
     if (!CreateProcessW(L".\\build\\Sight.exe", NULL, NULL, NULL, FALSE, 0,
                         NULL, NULL, &startup, &child)) return 1;
     int result = 2;
@@ -56,24 +57,24 @@ int main(void) {
                (unsigned long long)(memory.PrivateUsage / 1024));
     }
     result = 3;
-    for (int i = 0; i < 3; ++i) {
-        const int sizes[] = {6,8,4};
-        PostMessageW(w, WM_HOTKEY, 1, 0);
-        if (!ready(w, sizes[i])) goto done;
-    }
+    PROCESS_INFORMATION second = {0};
+    if (!CreateProcessW(L".\\build\\Sight.exe", NULL, NULL, NULL, FALSE, 0,
+                        NULL, NULL, &startup, &second)) goto done;
+    DWORD secondCode = 1;
+    if (WaitForSingleObject(second.hProcess, 5000) != WAIT_OBJECT_0)
+        TerminateProcess(second.hProcess, 1);
+    else
+        GetExitCodeProcess(second.hProcess, &secondCode);
+    CloseHandle(second.hThread);
+    CloseHandle(second.hProcess);
+    if (secondCode) goto done;
     result = 4;
-    PostMessageW(w, WM_HOTKEY, 2, 0);
-    for (int i = 0; i < 60 && IsWindowVisible(w); ++i) Sleep(50);
-    if (IsWindowVisible(w)) goto done;
-    PostMessageW(w, WM_HOTKEY, 2, 0);
-    if (!ready(w, 4)) goto done;
-    result = 5;
-    PostMessageW(w, WM_HOTKEY, 3, 0);
     if (WaitForSingleObject(child.hProcess, 5000) == WAIT_OBJECT_0) {
         DWORD code;
         if (GetExitCodeProcess(child.hProcess, &code) && !code) result = 0;
     }
 done:
+    if (!result) puts("Reopening Sight closed the marker cleanly.");
     if (result) {
         fprintf(stderr, "Window test failed at stage %d\n", result);
         TerminateProcess(child.hProcess, 1);
