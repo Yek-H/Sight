@@ -1,6 +1,6 @@
 # Code signing policy
 
-Sight v0.1.1 is unsigned. The project is preparing to apply to the SignPath Foundation.
+Sight v0.1.2 is unsigned. The project is preparing to apply to the SignPath Foundation.
 No sponsorship or certificate has been granted. We will identify signed releases in their release notes.
 
 ## Roles

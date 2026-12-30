@@ -1,6 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <psapi.h>
 #include <stdio.h>
 
 static BOOL check_pixels(HWND window, int width) {
@@ -50,12 +49,6 @@ int main(void) {
     }
     if (!w || !ready(w, 4)) goto done;
     puts("Default 4x4 marker matches all 16 reference pixels.");
-    PROCESS_MEMORY_COUNTERS_EX memory = {0};
-    if (GetProcessMemoryInfo(child.hProcess, (PROCESS_MEMORY_COUNTERS *)&memory, sizeof(memory))) {
-        printf("One startup sample in KiB: working set %llu, private commit %llu\n",
-               (unsigned long long)(memory.WorkingSetSize / 1024),
-               (unsigned long long)(memory.PrivateUsage / 1024));
-    }
     result = 3;
     PROCESS_INFORMATION second = {0};
     if (!CreateProcessW(L".\\build\\Sight.exe", NULL, NULL, NULL, FALSE, 0,

@@ -9,7 +9,7 @@ Use the [application form](https://signpath.org/apply) after reviewing the [term
 | Project | Sight |
 | Maintainer and repository owner | [Yek-H](https://github.com/Yek-H) |
 | Homepage and source | https://github.com/Yek-H/Sight |
-| Download | https://github.com/Yek-H/Sight/releases/tag/v0.1.1 |
+| Download | https://github.com/Yek-H/Sight/releases/tag/v0.1.2 |
 | License | [MIT](../LICENSE) |
 | Code signing policy and privacy | [SIGNING.md](../SIGNING.md) |
 | Build | [Windows workflow](../.github/workflows/windows.yml) on GitHub-hosted Windows x64 |
