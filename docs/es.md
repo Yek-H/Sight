@@ -5,10 +5,22 @@
 [Descargar la última versión](https://github.com/Yek-H/Sight/releases/latest) · [Code signing policy](../SIGNING.md)
 
 Extrae el ZIP y abre `Sight.exe`. Verás un cuadrado negro de 4 × 4 píxeles con el centro verde de 2 × 2 en el monitor principal.
-Las líneas de guía de un editor no forman parte del dibujo. La versión v0.1.2 se publicó sin firma. Consulta las notas de cada versión para verificar si está firmada.
 
 **Para cerrar el marcador, vuelve a abrir Sight.exe.** No reserva ninguna tecla.
 Para quitarlo, ciérralo y borra los archivos extraídos. No requiere instalación, servicios ni permisos de administrador.
+
+## Verificar la descarga
+
+La versión v0.1.3 incluye una atestación de GitHub que vincula el ejecutable y el ZIP con la compilación. También publicamos una firma externa de Sigstore Cosign para cada archivo. Windows puede mostrar «Editor desconocido» porque el ejecutable carece de firma Authenticode.
+
+Antes de ejecutar Sight, abre PowerShell en la carpeta de descarga y usa [GitHub CLI](https://cli.github.com/) con la sesión iniciada. Para comprobar el ejecutable, extráelo en esa misma carpeta.
+
+```powershell
+gh attestation verify .\Sight-v0.1.3-win-x64.zip -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main
+gh attestation verify .\Sight.exe -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main
+```
+
+Las notas de cada versión incluyen el identificador del commit para comprobar la versión exacta. Si falla la verificación, espera a resolver el problema antes de abrir el archivo. Consulta las [instrucciones para Cosign](../SIGNING.md).
 
 ## Pantalla completa
 

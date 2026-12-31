@@ -13,9 +13,9 @@ The square is **4 × 4 physical pixels**. Its four middle pixels are bright gree
 
 ## Quick start
 
-1. Download the Windows x64 ZIP and the adjacent SHA-256 checksum file. Release v0.1.2 is unsigned. Check the release notes for the signing status of later versions.
-2. In PowerShell, run `Get-FileHash .\Sight-v0.1.2-win-x64.zip -Algorithm SHA256` using the downloaded filename. Compare the result with the published checksum.
-3. Extract the archive and open `Sight.exe`. The marker appears immediately. There is no settings window or tray icon.
+1. Download `Sight-v0.1.3-win-x64.zip` from GitHub Releases. The ZIP and `Sight.exe` have GitHub build attestations and separate Sigstore signatures. Windows may show an unknown publisher warning because v0.1.3 has no Authenticode signature.
+2. With [GitHub CLI](https://cli.github.com/) installed and authenticated, run `gh attestation verify .\Sight-v0.1.3-win-x64.zip -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main` in PowerShell. See [verification instructions](SIGNING.md) for Cosign and exact commit checks.
+3. Extract the verified archive and open `Sight.exe`. The marker appears immediately. There is no settings window or tray icon.
 
 **Open Sight.exe again to close it.** No keys are reserved. To uninstall, exit and delete the extracted files.
 
