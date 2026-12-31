@@ -31,6 +31,20 @@ jobs:
         run: |
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           call build.cmd || exit /b 1
+      - name: Scan Sight.exe when Microsoft Defender is available
+        shell: pwsh
+        run: |
+          $service = Get-Service WinDefend -ErrorAction SilentlyContinue
+          if ($service.Status -ne 'Running') {
+            Write-Warning 'Microsoft Defender is unavailable on this runner. No scan performed.'
+            exit 0
+          }
+          $exe = (Resolve-Path build/Sight.exe).Path
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $exe
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $exe)) { throw 'Defender scan failed or removed Sight.exe' }
+          if (Get-MpThreatDetection | Where-Object { $_.Resources -like "*$exe*" }) {
+            throw 'Microsoft Defender flagged Sight.exe'
+          }
       - name: Check the PE version resource
         id: metadata
         shell: pwsh
@@ -131,6 +145,8 @@ jobs:
           fi
           (cd assets && printf '%s  SHA256SUMS.txt\n' "$MANIFEST" | sha256sum --check - && sha256sum --strict --check SHA256SUMS.txt)
           cat > notes.md <<NOTES
+          The round crosshair keeps its **4-pixel diameter** and **2 × 2 green center**. The black outline now follows the curve with softer corners.
+
           Download **$ZIP** for Windows x64. Open **Sight.exe** to start the marker and open it again to close it.
 
           The standalone executable is identical to the copy inside the ZIP. Compare the SHA-256 of each download with its entry in SHA256SUMS.txt.

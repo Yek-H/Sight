@@ -5,7 +5,7 @@
 
 ![Marker enlarged 16 times](docs/marker.svg)
 
-The development build draws an antialiased marker at the center of the primary Windows display.
+Sight draws a round crosshair with an antialiased edge at the center of the primary Windows display.
 Its diameter is **4 physical pixels**. A bright green 2 × 2 center (`#00FF00`)
 has a black outline with 91% opacity along the sides and 31% at the corners.
 The preview above shows the exact pixel pattern enlarged 16 times.

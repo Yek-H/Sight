@@ -4,7 +4,7 @@
 
 [Descargar la última versión](https://github.com/Yek-H/Sight/releases/latest)
 
-Extrae el ZIP y abre `Sight.exe`. En el centro del monitor principal verás una mira redonda de **4 píxeles de diámetro**. Conserva el centro verde de 2 × 2 píxeles y el borde negro. La versión en desarrollo suaviza el contorno con un 91 % de opacidad en los lados y un 31 % en las esquinas.
+Extrae el ZIP y abre `Sight.exe`. En el centro del monitor principal verás una mira redonda de **4 píxeles de diámetro**. Conserva el centro verde de 2 × 2 píxeles y el borde negro. El borde suavizado tiene un 91 % de opacidad en los lados y un 31 % en las esquinas.
 
 La [versión cuadrada v0.1.3](https://github.com/Yek-H/Sight/releases/tag/v0.1.3) sigue disponible. Si tienes una versión abierta, ciérrala antes de iniciar la otra.
 
