@@ -12,13 +12,13 @@ The preview above shows the exact pixel pattern enlarged 16 times.
 
 Prefer the [square marker from v0.1.3](https://github.com/Yek-H/Sight/releases/tag/v0.1.3)? Close the running version before opening the other one.
 
-**[Download for Windows x64](https://github.com/Yek-H/Sight/releases/latest)** · [Español](docs/es.md) · [Code signing policy](SIGNING.md)
+**[Download for Windows x64](https://github.com/Yek-H/Sight/releases/latest)** · [Español](docs/es.md)
 
 ## Quick start
 
-1. Download `Sight-v0.1.4-win-x64.zip` from GitHub Releases. The ZIP and `Sight.exe` have GitHub build attestations and separate Sigstore signatures. Windows may show an unknown publisher warning because v0.1.4 has no Authenticode signature.
-2. With [GitHub CLI](https://cli.github.com/) installed and authenticated, run `gh attestation verify .\Sight-v0.1.4-win-x64.zip -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main` in PowerShell. See [verification instructions](SIGNING.md) for Cosign and exact commit checks.
-3. Extract the verified archive and open `Sight.exe`. The marker appears immediately. There is no settings window or tray icon.
+1. Download the Windows x64 ZIP and `SHA256SUMS.txt` from the same release. Extract the archive.
+2. Use `Get-FileHash .\Sight.exe -Algorithm SHA256` in PowerShell from the extracted folder. Compare the result with the `Sight.exe` entry in the checksum file.
+3. Open `Sight.exe`. The marker appears immediately. There is no settings window or tray icon.
 
 **Open Sight.exe again to close it.** No keys are reserved. To uninstall, exit and delete the extracted files.
 
@@ -42,4 +42,4 @@ The test checks all 16 positions for visibility and color and launches Sight a s
 ## Privacy and maintenance
 
 The application performs no network requests, telemetry, file writes or registry changes.
-See [Code signing policy](SIGNING.md), [security reports](SECURITY.md) and the [MIT license](LICENSE).
+See [security reports](SECURITY.md) and the [MIT license](LICENSE).

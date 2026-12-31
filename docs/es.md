@@ -2,7 +2,7 @@
 
 ![Muestra ampliada 16 veces](marker.svg)
 
-[Descargar la última versión](https://github.com/Yek-H/Sight/releases/latest) · [Code signing policy](../SIGNING.md)
+[Descargar la última versión](https://github.com/Yek-H/Sight/releases/latest)
 
 Extrae el ZIP y abre `Sight.exe`. En el centro del monitor principal verás una mira redonda de **4 píxeles de diámetro**. Conserva el centro verde de 2 × 2 píxeles y el borde negro. Las cuatro esquinas son transparentes.
 
@@ -13,16 +13,7 @@ Para quitarlo, ciérralo y borra los archivos extraídos. No requiere instalaci�
 
 ## Verificar la descarga
 
-La versión v0.1.4 incluye una atestación de GitHub que vincula el ejecutable y el ZIP con la compilación. También publicamos una firma externa de Sigstore Cosign para cada archivo. Windows puede mostrar «Editor desconocido» porque el ejecutable carece de firma Authenticode.
-
-Antes de ejecutar Sight, abre PowerShell en la carpeta de descarga y usa [GitHub CLI](https://cli.github.com/) con la sesión iniciada. Para comprobar el ejecutable, extráelo en esa misma carpeta.
-
-```powershell
-gh attestation verify .\Sight-v0.1.4-win-x64.zip -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main
-gh attestation verify .\Sight.exe -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main
-```
-
-Las notas de cada versión incluyen el identificador del commit para comprobar la versión exacta. Si falla la verificación, espera a resolver el problema antes de abrir el archivo. Consulta las [instrucciones para Cosign](../SIGNING.md).
+Descarga `SHA256SUMS.txt` de la misma versión. En PowerShell ejecuta `Get-FileHash .\Sight.exe -Algorithm SHA256` en la carpeta del ejecutable y compara el resultado con la entrada de `Sight.exe`. Si los valores difieren, no abras el archivo.
 
 ## Pantalla completa
 

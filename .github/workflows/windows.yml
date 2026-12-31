@@ -5,16 +5,8 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      publish_attested:
-        description: Publish a new release with GitHub attestations and Sigstore (no Authenticode)
-        type: boolean
-        default: false
-      signed_build:
-        description: SignPath only - request an Authenticode build for Actions
-        type: boolean
-        default: false
-      signed_release:
-        description: SignPath only - publish with Authenticode and Sigstore after approval
+      publish:
+        description: Publish a new version from main
         type: boolean
         default: false
 
@@ -28,25 +20,9 @@ jobs:
     timeout-minutes: 45
     outputs:
       tag: ${{ steps.metadata.outputs.tag }}
-      version: ${{ steps.metadata.outputs.version }}
-      artifact_id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact_id: ${{ steps.binary.outputs.artifact-id }}
       sha256: ${{ steps.metadata.outputs.sha256 }}
     steps:
-      - name: Check signing mode before building
-        if: inputs.publish_attested || inputs.signed_build || inputs.signed_release
-        shell: pwsh
-        env:
-          ENABLED: ${{ vars.SIGNPATH_ENABLED }}
-          NEEDS_SIGNPATH: ${{ inputs.signed_build || inputs.signed_release }}
-          CONFLICT: ${{ (inputs.signed_build && inputs.signed_release) || (inputs.publish_attested && (inputs.signed_build || inputs.signed_release)) }}
-        run: |
-          if ($env:CONFLICT -eq 'true') { throw 'Select only one signing option.' }
-          if ($env:GITHUB_REF -cne 'refs/heads/main' -or $env:GITHUB_REPOSITORY -ne 'Yek-H/Sight') {
-            throw 'Only Yek-H/Sight on main can sign or publish.'
-          }
-          if ($env:NEEDS_SIGNPATH -eq 'true' -and $env:ENABLED -ne 'true') {
-            throw 'SignPath is disabled. No release will be published.'
-          }
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
@@ -63,91 +39,25 @@ jobs:
           if ($v.ProductName -cne 'Sight' -or $v.OriginalFilename -cne 'Sight.exe' -or
               $v.CompanyName -cne 'Yek-H' -or $v.ProductVersion -cne $v.FileVersion -or
               $v.ProductVersion -notmatch '^\d+\.\d+\.\d+\.0$') { throw 'Invalid PE metadata' }
-          "version=$($v.ProductVersion)" >> $env:GITHUB_OUTPUT
           "tag=v$($v.ProductVersion -replace '\.0$','')" >> $env:GITHUB_OUTPUT
           "sha256=$((Get-FileHash build/Sight.exe -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           $image = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path build/Sight.exe).Path))
           if ($image -match 'RegisterHotKey|GetAsyncKeyState|SetWindowsHookEx|ChangeDisplaySettings') { throw 'Unexpected keyboard or display API' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        id: unsigned
+        id: binary
         with:
-          name: Sight-${{ steps.metadata.outputs.tag }}-unsigned
+          name: Sight-${{ steps.metadata.outputs.tag }}-binary
           compression-level: 9
           path: build/Sight.exe
           if-no-files-found: error
 
-  sign:
-    needs: build
-    if: >-
-      github.event_name == 'workflow_dispatch' && (inputs.signed_build || inputs.signed_release) &&
-      github.repository == 'Yek-H/Sight' && github.ref == 'refs/heads/main' && vars.SIGNPATH_ENABLED == 'true'
-    runs-on: windows-2022
-    environment: signing
-    timeout-minutes: 45
-    outputs:
-      artifact_id: ${{ steps.signed.outputs.artifact-id }}
-      sha256: ${{ steps.verify.outputs.sha256 }}
-    steps:
-      - name: Check SignPath settings
-        shell: pwsh
-        env:
-          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          SIGNPATH_POLICY_SLUG: ${{ vars.SIGNPATH_POLICY_SLUG }}
-          SIGNPATH_ARTIFACT_SLUG: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
-        run: |
-          foreach ($key in 'SIGNPATH_API_TOKEN','SIGNPATH_ORGANIZATION_ID','SIGNPATH_PROJECT_SLUG','SIGNPATH_POLICY_SLUG','SIGNPATH_ARTIFACT_SLUG') {
-            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) { throw "Missing $key" }
-          }
-      - name: Submit Sight.exe for manual approval
-        id: request
-        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
-          github-artifact-id: ${{ needs.build.outputs.artifact_id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 1800
-          output-artifact-directory: signed
-          parameters: |
-            version: "${{ needs.build.outputs.version }}"
-      - name: Verify the signed executable before packaging
-        id: verify
-        shell: pwsh
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-          REQUEST_ID: ${{ steps.request.outputs.signing-request-id }}
-        run: |
-          $sig = Get-AuthenticodeSignature -LiteralPath signed/Sight.exe
-          if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode') { throw 'Invalid Authenticode signature' }
-          $publisher = $sig.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
-          if ($publisher -cne 'SignPath Foundation') { throw "Unexpected publisher: $publisher" }
-          $v = (Get-Item signed/Sight.exe).VersionInfo
-          if ($v.ProductName -cne 'Sight' -or $v.OriginalFilename -cne 'Sight.exe' -or $v.CompanyName -cne 'Yek-H' -or
-              $v.ProductVersion -cne $env:VERSION -or $v.FileVersion -cne $env:VERSION) { throw 'Invalid signed PE metadata' }
-          "sha256=$((Get-FileHash signed/Sight.exe -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-          "Verified Sight $env:VERSION signed by $publisher (request $env:REQUEST_ID)." >> $env:GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        id: signed
-        with:
-          name: Sight-${{ needs.build.outputs.tag }}-signed
-          path: signed/Sight.exe
-          if-no-files-found: error
-
   package:
-    needs: [build, sign]
-    if: >-
-      !cancelled() && needs.build.result == 'success' &&
-      (needs.sign.result == 'success' ||
-       (needs.sign.result == 'skipped' && !inputs.signed_build && !inputs.signed_release))
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      sha256: ${{ steps.zip.outputs.sha256 }}
+      files: ${{ steps.upload.outputs.artifact-id }}
+      manifest: ${{ steps.zip.outputs.manifest }}
     env:
       TAG: ${{ needs.build.outputs.tag }}
     steps:
@@ -156,57 +66,58 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          artifact-ids: ${{ needs[needs.sign.result == 'success' && 'sign' || 'build'].outputs.artifact_id }}
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
           merge-multiple: true
           path: dist
       - name: Package the verified executable
         id: zip
         env:
-          EXPECTED: ${{ needs[needs.sign.result == 'success' && 'sign' || 'build'].outputs.sha256 }}
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           printf '%s  dist/Sight.exe\n' "$EXPECTED" | sha256sum -c -
           cp LICENSE dist/LICENSE.txt
-          sed "s|(../SIGNING.md)|(https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/SIGNING.md)|g; /marker.svg/d" docs/es.md > dist/LEEME.txt
-          sed -E "s#\((docs/es.md|SIGNING.md|SECURITY.md|LICENSE)\)#(https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/\1)#g; /marker.svg/d" README.md > dist/README.txt
+          sed "/marker.svg/d" docs/es.md > dist/LEEME.txt
+          sed -E "s#\((docs/es.md|SECURITY.md|LICENSE)\)#(https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/\1)#g; /marker.svg/d" README.md > dist/README.txt
           test ! -e "Sight-$TAG-win-x64.zip"
           zip -j "Sight-$TAG-win-x64.zip" dist/{Sight.exe,LICENSE.txt,LEEME.txt,README.txt}
           unzip -t "Sight-$TAG-win-x64.zip"
           unzip -p "Sight-$TAG-win-x64.zip" Sight.exe | cmp - dist/Sight.exe
-          digest=$(sha256sum "Sight-$TAG-win-x64.zip" | cut -d ' ' -f 1)
-          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
-          echo "Sight-$TAG-win-x64.zip SHA-256: $digest" >> "$GITHUB_STEP_SUMMARY"
+          mkdir assets
+          mv dist/Sight.exe "Sight-$TAG-win-x64.zip" assets/
+          cd assets
+          sha256sum Sight.exe "Sight-$TAG-win-x64.zip" | tee SHA256SUMS.txt
+          echo "manifest=$(sha256sum SHA256SUMS.txt | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: upload
         with:
-          path: Sight-${{ needs.build.outputs.tag }}-win-x64.zip
-          archive: false
+          name: Sight-${{ env.TAG }}-files
+          path: assets/
           if-no-files-found: error
 
-  attest:
-    needs: [build, sign, package]
+  release:
+    needs: [build, package]
     if: >-
-      !cancelled() && needs.build.result == 'success' && needs.package.result == 'success' &&
-      github.event_name == 'workflow_dispatch' && github.repository == 'Yek-H/Sight' &&
-      github.ref == 'refs/heads/main' &&
-      ((inputs.publish_attested && needs.sign.result == 'skipped') ||
-       (inputs.signed_release && needs.sign.result == 'success'))
+      github.event_name == 'workflow_dispatch' && inputs.publish &&
+      github.repository == 'Yek-H/Sight' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    concurrency: sight-release
     permissions:
-      contents: read
+      contents: write
       actions: read
-      id-token: write
-      attestations: write
     env:
       TAG: ${{ needs.build.outputs.tag }}
       ZIP: Sight-${{ needs.build.outputs.tag }}-win-x64.zip
-    outputs:
-      files: ${{ steps.upload.outputs.artifact-id }}
-      manifest: ${{ steps.checksums.outputs.manifest }}
-      provenance: ${{ steps.provenance.outputs.attestation-url }}
+      MANIFEST: ${{ needs.package.outputs.manifest }}
     steps:
-      - name: Check release target before signing
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.package.outputs.files }}
+          merge-multiple: true
+          path: assets
+      - name: Publish a new version and verify both downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -218,142 +129,17 @@ jobs:
             echo "::error::Tag $TAG already exists. Choose a new version."
             exit 1
           fi
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ env.ZIP }}
-          skip-decompress: true
-      - name: Check the package and extract the tested executable
-        env:
-          ZIP_SHA: ${{ needs.package.outputs.sha256 }}
-          EXE_SHA: ${{ needs[needs.sign.result == 'success' && 'sign' || 'build'].outputs.sha256 }}
-        run: |
-          set -euo pipefail
-          printf '%s  %s\n' "$ZIP_SHA" "$ZIP" | sha256sum --check -
-          unzip -p "$ZIP" Sight.exe > Sight.exe
-          printf '%s  Sight.exe\n' "$EXE_SHA" | sha256sum --check -
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-        with:
-          cosign-release: v3.1.7
-      - name: Sign both files using GitHub OIDC and verify the Sigstore bundles
-        run: |
-          set -euo pipefail
-          for file in Sight.exe "$ZIP"; do
-            cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
-            cosign verify-blob --bundle "$file.sigstore.json" \
-              --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
-              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$file"
-          done
-      - name: Attest build provenance for the executable and ZIP
-        id: provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: |
-            Sight.exe
-            ${{ env.ZIP }}
-          create-storage-record: false
-      - name: Verify GitHub provenance against this workflow and commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
-        run: |
-          set -euo pipefail
-          cp "$BUNDLE" provenance.jsonl
-          for file in Sight.exe "$ZIP"; do
-            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --bundle provenance.jsonl \
-              --source-digest "$GITHUB_SHA" --source-ref refs/heads/main --deny-self-hosted-runners \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/windows.yml"
-          done
-      - name: Record the exact verified release assets
-        id: checksums
-        run: |
-          set -euo pipefail
-          mkdir assets
-          mv Sight.exe "$ZIP" Sight.exe.sigstore.json "$ZIP.sigstore.json" provenance.jsonl assets/
-          cd assets
-          sha256sum Sight.exe "$ZIP" Sight.exe.sigstore.json "$ZIP.sigstore.json" provenance.jsonl > SHA256SUMS.txt
-          echo "manifest=$(sha256sum SHA256SUMS.txt | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: upload
-        with:
-          name: verified-${{ env.TAG }}
-          path: assets/
-          if-no-files-found: error
-
-  release:
-    needs: [build, attest]
-    if: >-
-      !cancelled() && needs.attest.result == 'success' && github.event_name == 'workflow_dispatch' &&
-      github.repository == 'Yek-H/Sight' && github.ref == 'refs/heads/main' &&
-      (inputs.publish_attested || inputs.signed_release)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency: sight-release
-    permissions:
-      contents: write
-      actions: read
-      attestations: read
-    env:
-      TAG: ${{ needs.build.outputs.tag }}
-      ZIP: Sight-${{ needs.build.outputs.tag }}-win-x64.zip
-      MANIFEST: ${{ needs.attest.outputs.manifest }}
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.attest.outputs.files }}
-          merge-multiple: true
-          path: assets
-      - name: Check the final files and published GitHub attestations
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: assets
-        run: |
-          set -euo pipefail
-          printf '%s  SHA256SUMS.txt\n' "$MANIFEST" | sha256sum --check -
-          sha256sum --strict --check SHA256SUMS.txt
-          for file in Sight.exe "$ZIP"; do
-            gh attestation verify "$file" -R "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" \
-              --source-ref refs/heads/main --deny-self-hosted-runners \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/windows.yml"
-          done
-      - name: Publish the new version and verify the public downloads
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ATTESTATION_URL: ${{ needs.attest.outputs.provenance }}
-          AUTHENTICODE: ${{ inputs.signed_release }}
-        run: |
-          set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          status='The Sigstore signatures are separate files. Sight.exe has no Windows Authenticode signature. Windows may display an unknown publisher warning.'
-          if [[ "$AUTHENTICODE" == true ]]; then
-            status='Windows also verified an Authenticode signature from SignPath Foundation.'
-          fi
+          (cd assets && printf '%s  SHA256SUMS.txt\n' "$MANIFEST" | sha256sum --check - && sha256sum --strict --check SHA256SUMS.txt)
           cat > notes.md <<NOTES
-          **Round marker, same size.** Sight now draws a 4-pixel disk with the same green 2×2 center and black outline. The four corner pixels are transparent.
+          Download **$ZIP** for Windows x64. Open **Sight.exe** to start the marker and open it again to close it.
 
-          ![Round marker enlarged 16 times](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/docs/marker.svg)
+          The standalone executable is identical to the copy inside the ZIP. Compare the SHA-256 of each download with its entry in SHA256SUMS.txt.
 
-          Close any running copy of Sight before switching versions. The [square version](https://github.com/$GITHUB_REPOSITORY/releases/tag/v0.1.3) remains available.
-
-          Download **$ZIP** for Windows x64, extract it and open **Sight.exe**. Run it again to close the marker. The standalone executable is identical to the copy inside the ZIP.
-
-          ### Release verification
-
-          GitHub Actions tested the marker, signed both files with Sigstore Cosign and verified their [GitHub build provenance]($ATTESTATION_URL). Sight reserves no keys and never changes the display resolution.
-
-          $status
-
-          Verify the ZIP with GitHub CLI in PowerShell:
-
-          ~~~powershell
-          gh attestation verify .\\$ZIP -R $GITHUB_REPOSITORY --source-digest $GITHUB_SHA
-          ~~~
-
-          [Code signing policy and Cosign instructions](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/SIGNING.md) · [Build and tests](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · [Español](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/es.md)
+          [Build and tests](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · [Español](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/es.md)
           NOTES
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Sight $TAG" --notes-file notes.md \
-            "assets/$ZIP" assets/Sight.exe assets/SHA256SUMS.txt assets/provenance.jsonl \
-            "assets/$ZIP.sigstore.json" assets/Sight.exe.sigstore.json
+            "assets/$ZIP" assets/Sight.exe assets/SHA256SUMS.txt
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" --dir verify
           diff -qr assets verify
           (cd verify && sha256sum --check --strict SHA256SUMS.txt && unzip -p "$ZIP" Sight.exe | cmp - Sight.exe)
