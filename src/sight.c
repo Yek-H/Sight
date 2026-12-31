@@ -5,6 +5,19 @@
 static const int width = 4;
 static HBRUSH green;
 
+// A 4 px disk covers the middle two rows and columns, leaving the corners clear.
+static BOOL round_marker(HWND hwnd) {
+    HRGN mask = CreateRectRgn(1, 0, width - 1, width);
+    if (!mask) return FALSE;
+    HRGN band = CreateRectRgn(0, 1, width, width - 1);
+    BOOL ok = band && CombineRgn(mask, mask, band, RGN_OR) != ERROR;
+    if (band) DeleteObject(band);
+    // On success Windows takes ownership of the region.
+    if (ok && SetWindowRgn(hwnd, mask, FALSE)) return TRUE;
+    DeleteObject(mask);
+    return FALSE;
+}
+
 static void center(HWND hwnd) {
     const int x = sight_origin(GetSystemMetrics(SM_CXSCREEN), width);
     const int y = sight_origin(GetSystemMetrics(SM_CYSCREEN), width);
@@ -48,7 +61,7 @@ static int run(HINSTANCE instance) {
     HWND hwnd = CreateWindowExW(style, wc.lpszClassName, L"Sight", WS_POPUP,
         0, 0, width, width, NULL, NULL, instance, NULL);
     if (!hwnd) return 1;
-    if (!SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA)) {
+    if (!SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA) || !round_marker(hwnd)) {
         DestroyWindow(hwnd);
         return 1;
     }

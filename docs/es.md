@@ -4,19 +4,21 @@
 
 [Descargar la última versión](https://github.com/Yek-H/Sight/releases/latest) · [Code signing policy](../SIGNING.md)
 
-Extrae el ZIP y abre `Sight.exe`. Verás un cuadrado negro de 4 × 4 píxeles con el centro verde de 2 × 2 en el monitor principal.
+Extrae el ZIP y abre `Sight.exe`. En el centro del monitor principal verás una mira redonda de **4 píxeles de diámetro**. Conserva el centro verde de 2 × 2 píxeles y el borde negro. Las cuatro esquinas son transparentes.
+
+La [versión cuadrada v0.1.3](https://github.com/Yek-H/Sight/releases/tag/v0.1.3) sigue disponible. Si tienes una versión abierta, ciérrala antes de iniciar la otra.
 
 **Para cerrar el marcador, vuelve a abrir Sight.exe.** No reserva ninguna tecla.
 Para quitarlo, ciérralo y borra los archivos extraídos. No requiere instalación, servicios ni permisos de administrador.
 
 ## Verificar la descarga
 
-La versión v0.1.3 incluye una atestación de GitHub que vincula el ejecutable y el ZIP con la compilación. También publicamos una firma externa de Sigstore Cosign para cada archivo. Windows puede mostrar «Editor desconocido» porque el ejecutable carece de firma Authenticode.
+La versión v0.1.4 incluye una atestación de GitHub que vincula el ejecutable y el ZIP con la compilación. También publicamos una firma externa de Sigstore Cosign para cada archivo. Windows puede mostrar «Editor desconocido» porque el ejecutable carece de firma Authenticode.
 
 Antes de ejecutar Sight, abre PowerShell en la carpeta de descarga y usa [GitHub CLI](https://cli.github.com/) con la sesión iniciada. Para comprobar el ejecutable, extráelo en esa misma carpeta.
 
 ```powershell
-gh attestation verify .\Sight-v0.1.3-win-x64.zip -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main
+gh attestation verify .\Sight-v0.1.4-win-x64.zip -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main
 gh attestation verify .\Sight.exe -R Yek-H/Sight --signer-workflow Yek-H/Sight/.github/workflows/windows.yml --source-ref refs/heads/main
 ```
 

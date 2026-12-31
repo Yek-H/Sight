@@ -1,7 +1,7 @@
 #include <windows.h>
 1 VERSIONINFO
- FILEVERSION 0,1,3,0
- PRODUCTVERSION 0,1,3,0
+ FILEVERSION 0,1,4,0
+ PRODUCTVERSION 0,1,4,0
  FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
  FILEFLAGS 0
  FILEOS VOS_NT_WINDOWS32
@@ -13,13 +13,13 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Yek-H"
-            VALUE "FileDescription", "Sight desktop center marker"
-            VALUE "FileVersion", "0.1.3.0"
+            VALUE "FileDescription", "Sight round desktop center marker"
+            VALUE "FileVersion", "0.1.4.0"
             VALUE "InternalName", "Sight"
             VALUE "LegalCopyright", "Copyright (c) 2026 Yek-H"
             VALUE "OriginalFilename", "Sight.exe"
             VALUE "ProductName", "Sight"
-            VALUE "ProductVersion", "0.1.3.0"
+            VALUE "ProductVersion", "0.1.4.0"
         END
     END
     BLOCK "VarFileInfo"

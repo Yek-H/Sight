@@ -328,11 +328,17 @@ jobs:
             status='Windows also verified an Authenticode signature from SignPath Foundation.'
           fi
           cat > notes.md <<NOTES
+          **Round marker, same size.** Sight now draws a 4-pixel disk with the same green 2×2 center and black outline. The four corner pixels are transparent.
+
+          ![Round marker enlarged 16 times](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/docs/marker.svg)
+
+          Close any running copy of Sight before switching versions. The [square version](https://github.com/$GITHUB_REPOSITORY/releases/tag/v0.1.3) remains available.
+
           Download **$ZIP** for Windows x64, extract it and open **Sight.exe**. Run it again to close the marker. The standalone executable is identical to the copy inside the ZIP.
 
           ### Release verification
 
-          GitHub Actions tested the marker, signed both files with Sigstore Cosign and verified their [GitHub build provenance]($ATTESTATION_URL). The marker remains a 4×4 square with a green center. It reserves no keys and never changes the display resolution.
+          GitHub Actions tested the marker, signed both files with Sigstore Cosign and verified their [GitHub build provenance]($ATTESTATION_URL). Sight reserves no keys and never changes the display resolution.
 
           $status
 

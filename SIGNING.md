@@ -2,7 +2,7 @@
 
 Starting with v0.1.3, Sight publishes GitHub Artifact Attestations and detached Sigstore Cosign signatures for the Windows x64 ZIP and the standalone `Sight.exe`. The executable is identical to the one inside the ZIP. The earlier v0.1.0 and v0.1.2 releases lack these proofs.
 
-Sight v0.1.3 has no embedded Windows Authenticode signature. Windows can still display an unknown publisher warning. The verification steps below check the files and their origin. They do not establish game compatibility or audit the source code.
+Sight v0.1.4 has no embedded Windows Authenticode signature. Windows can still display an unknown publisher warning. The verification steps below check the files and their origin. They do not establish game compatibility or audit the source code.
 
 ## Verify with GitHub CLI
 
@@ -10,7 +10,7 @@ Download the files from [Sight releases](https://github.com/Yek-H/Sight/releases
 
 ```powershell
 $workflow = 'Yek-H/Sight/.github/workflows/windows.yml'
-gh attestation verify .\Sight-v0.1.3-win-x64.zip -R Yek-H/Sight --signer-workflow $workflow --source-ref refs/heads/main --deny-self-hosted-runners
+gh attestation verify .\Sight-v0.1.4-win-x64.zip -R Yek-H/Sight --signer-workflow $workflow --source-ref refs/heads/main --deny-self-hosted-runners
 gh attestation verify .\Sight.exe -R Yek-H/Sight --signer-workflow $workflow --source-ref refs/heads/main --deny-self-hosted-runners
 ```
 
@@ -23,7 +23,7 @@ Download the matching `.sigstore.json` file next to each file you want to verify
 ```powershell
 $identity = 'https://github.com/Yek-H/Sight/.github/workflows/windows.yml@refs/heads/main'
 $issuer = 'https://token.actions.githubusercontent.com'
-cosign verify-blob --bundle .\Sight-v0.1.3-win-x64.zip.sigstore.json --certificate-identity $identity --certificate-oidc-issuer $issuer .\Sight-v0.1.3-win-x64.zip
+cosign verify-blob --bundle .\Sight-v0.1.4-win-x64.zip.sigstore.json --certificate-identity $identity --certificate-oidc-issuer $issuer .\Sight-v0.1.4-win-x64.zip
 cosign verify-blob --bundle .\Sight.exe.sigstore.json --certificate-identity $identity --certificate-oidc-issuer $issuer .\Sight.exe
 ```
 

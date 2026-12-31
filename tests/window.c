@@ -10,14 +10,27 @@ static BOOL check_pixels(HWND window, int width) {
         rect.top != (GetSystemMetrics(SM_CYSCREEN) - width) / 2) return FALSE;
     HDC dc = GetDC(window);
     if (!dc) return FALSE;
-    BOOL ok = TRUE;
+    HRGN mask = CreateRectRgn(0, 0, 0, 0);
+    if (!mask) {
+        ReleaseDC(window, dc);
+        return FALSE;
+    }
+    BOOL ok = GetWindowRgn(window, mask) != ERROR;
+    // Sample a disk at pixel centers, using doubled coordinates for exact halves.
     for (int y = 0; y < width; ++y) {
         for (int x = 0; x < width; ++x) {
-            BOOL edge = x == 0 || y == 0 || x == width-1 || y == width-1;
-            COLORREF expected = edge ? RGB(0,0,0) : RGB(0,255,0);
-            if (GetPixel(dc, x, y) != expected) ok = FALSE;
+            int dx = 2*x + 1 - width;
+            int dy = 2*y + 1 - width;
+            int distance2 = dx*dx + dy*dy;
+            BOOL inside = distance2 <= width*width;
+            if (!!PtInRegion(mask, x, y) != inside) ok = FALSE;
+            if (inside) {
+                COLORREF expected = distance2 <= 4 ? RGB(0,255,0) : RGB(0,0,0);
+                if (GetPixel(dc, x, y) != expected) ok = FALSE;
+            }
         }
     }
+    DeleteObject(mask);
     ReleaseDC(window, dc);
     return ok;
 }
@@ -48,7 +61,7 @@ int main(void) {
         Sleep(50);
     }
     if (!w || !ready(w, 4)) goto done;
-    puts("Default 4x4 marker matches all 16 reference pixels.");
+    puts("Centered 4x4 disk verified: 4 green, 8 black, 4 transparent.");
     result = 3;
     PROCESS_INFORMATION second = {0};
     if (!CreateProcessW(L".\\build\\Sight.exe", NULL, NULL, NULL, FALSE, 0,
