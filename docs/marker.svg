@@ -1,5 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 4 4" shape-rendering="crispEdges">
-  <title>Round Sight marker at 16x magnification</title>
-  <path d="M1 0H3V1H4V3H3V4H1V3H0V1H1Z" fill="#000"/>
+  <title>Sight marker enlarged 16 times, including fractional pixel coverage</title>
+  <g fill="#000">
+    <path fill-opacity="0.31372549" d="M0 0h1v1H0z M3 0h1v1H3z M0 3h1v1H0z M3 3h1v1H3z"/>
+    <path fill-opacity="0.91372549" d="M1 0h2v1H1z M1 3h2v1H1z M0 1h1v2H0z M3 1h1v2H3z"/>
+  </g>
   <rect x="1" y="1" width="2" height="2" fill="#00ff00"/>
 </svg>

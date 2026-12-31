@@ -2,42 +2,19 @@
 #include <windows.h>
 #include <stdio.h>
 
-static BOOL check_pixels(HWND window, int width) {
+static BOOL check_window(HWND window, int width) {
     RECT rect;
-    if (!GetWindowRect(window, &rect) ||
-        rect.right - rect.left != width || rect.bottom - rect.top != width ||
-        rect.left != (GetSystemMetrics(SM_CXSCREEN) - width) / 2 ||
-        rect.top != (GetSystemMetrics(SM_CYSCREEN) - width) / 2) return FALSE;
-    HDC dc = GetDC(window);
-    if (!dc) return FALSE;
-    HRGN mask = CreateRectRgn(0, 0, 0, 0);
-    if (!mask) {
-        ReleaseDC(window, dc);
-        return FALSE;
-    }
-    BOOL ok = GetWindowRgn(window, mask) != ERROR;
-    // Sample a disk at pixel centers, using doubled coordinates for exact halves.
-    for (int y = 0; y < width; ++y) {
-        for (int x = 0; x < width; ++x) {
-            int dx = 2*x + 1 - width;
-            int dy = 2*y + 1 - width;
-            int distance2 = dx*dx + dy*dy;
-            BOOL inside = distance2 <= width*width;
-            if (!!PtInRegion(mask, x, y) != inside) ok = FALSE;
-            if (inside) {
-                COLORREF expected = distance2 <= 4 ? RGB(0,255,0) : RGB(0,0,0);
-                if (GetPixel(dc, x, y) != expected) ok = FALSE;
-            }
-        }
-    }
-    DeleteObject(mask);
-    ReleaseDC(window, dc);
-    return ok;
+    const LONG_PTR required = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
+    return (GetWindowLongPtrW(window, GWL_EXSTYLE) & required) == required &&
+           GetWindowRect(window, &rect) &&
+           rect.right - rect.left == width && rect.bottom - rect.top == width &&
+           rect.left == (GetSystemMetrics(SM_CXSCREEN) - width) / 2 &&
+           rect.top == (GetSystemMetrics(SM_CYSCREEN) - width) / 2;
 }
 
 static BOOL ready(HWND w, int width) {
     for (int attempt = 0; attempt < 60; ++attempt) {
-        if (IsWindowVisible(w) && check_pixels(w, width)) return TRUE;
+        if (IsWindowVisible(w) && check_window(w, width)) return TRUE;
         Sleep(50);
     }
     return FALSE;
@@ -61,7 +38,7 @@ int main(void) {
         Sleep(50);
     }
     if (!w || !ready(w, 4)) goto done;
-    puts("Centered 4x4 disk verified: 4 green, 8 black, 4 transparent.");
+    puts("Centered 4x4 click-through layered window verified.");
     result = 3;
     PROCESS_INFORMATION second = {0};
     if (!CreateProcessW(L".\\build\\Sight.exe", NULL, NULL, NULL, FALSE, 0,

@@ -1,41 +1,48 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "geometry.h"
+#include "marker.h"
+#include <string.h>
 
-static const int width = 4;
-static HBRUSH green;
+// Windows keeps a copy of the layer. Moving the marker needs no repaint loop.
+static BOOL draw_marker(HWND hwnd) {
+    BITMAPINFO info = {0};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = SIGHT_SIZE;
+    info.bmiHeader.biHeight = -SIGHT_SIZE;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
 
-// A 4 px disk covers the middle two rows and columns, leaving the corners clear.
-static BOOL round_marker(HWND hwnd) {
-    HRGN mask = CreateRectRgn(1, 0, width - 1, width);
-    if (!mask) return FALSE;
-    HRGN band = CreateRectRgn(0, 1, width, width - 1);
-    BOOL ok = band && CombineRgn(mask, mask, band, RGN_OR) != ERROR;
-    if (band) DeleteObject(band);
-    // On success Windows takes ownership of the region.
-    if (ok && SetWindowRgn(hwnd, mask, FALSE)) return TRUE;
-    DeleteObject(mask);
-    return FALSE;
+    HDC dc = CreateCompatibleDC(NULL);
+    if (!dc) return FALSE;
+    void *bits = NULL;
+    HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, NULL, 0);
+    BOOL ok = FALSE;
+    if (bitmap) {
+        memcpy(bits, sight_pixels, sizeof(sight_pixels));
+        HGDIOBJ previous = SelectObject(dc, bitmap);
+        if (previous) {
+            POINT origin = {0, 0};
+            SIZE size = {SIGHT_SIZE, SIGHT_SIZE};
+            BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+            ok = UpdateLayeredWindow(hwnd, NULL, NULL, &size, dc, &origin, 0, &blend, ULW_ALPHA);
+            SelectObject(dc, previous);
+        }
+        DeleteObject(bitmap);
+    }
+    DeleteDC(dc);
+    return ok;
 }
 
 static void center(HWND hwnd) {
-    const int x = sight_origin(GetSystemMetrics(SM_CXSCREEN), width);
-    const int y = sight_origin(GetSystemMetrics(SM_CYSCREEN), width);
-    SetWindowPos(hwnd, HWND_TOPMOST, x, y, width, width, SWP_NOACTIVATE);
+    const int x = sight_origin(GetSystemMetrics(SM_CXSCREEN), SIGHT_SIZE);
+    const int y = sight_origin(GetSystemMetrics(SM_CYSCREEN), SIGHT_SIZE);
+    SetWindowPos(hwnd, HWND_TOPMOST, x, y, SIGHT_SIZE, SIGHT_SIZE, SWP_NOACTIVATE);
 }
 
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM key, LPARAM data) {
     switch (msg) {
-    case WM_PAINT: {
-        PAINTSTRUCT ps;
-        RECT box = {0, 0, width, width};
-        HDC dc = BeginPaint(hwnd, &ps);
-        FillRect(dc, &box, (HBRUSH)GetStockObject(BLACK_BRUSH));
-        InflateRect(&box, -1, -1);
-        FillRect(dc, &box, green);
-        EndPaint(hwnd, &ps);
-        return 0;
-    }
     case WM_DISPLAYCHANGE:
     case WM_DPICHANGED:
         center(hwnd);
@@ -59,9 +66,9 @@ static int run(HINSTANCE instance) {
     const DWORD style = WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED |
                         WS_EX_TRANSPARENT | WS_EX_TOPMOST;
     HWND hwnd = CreateWindowExW(style, wc.lpszClassName, L"Sight", WS_POPUP,
-        0, 0, width, width, NULL, NULL, instance, NULL);
+        0, 0, SIGHT_SIZE, SIGHT_SIZE, NULL, NULL, instance, NULL);
     if (!hwnd) return 1;
-    if (!SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA) || !round_marker(hwnd)) {
+    if (!draw_marker(hwnd)) {
         DestroyWindow(hwnd);
         return 1;
     }
@@ -83,9 +90,5 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE previous, _In_ P
     HWND current = FindWindowW(L"SightOverlay", L"Sight");
     if (current) return PostMessageW(current, WM_CLOSE, 0, 0) ? 0 : 1;
     SetProcessDPIAware();
-    green = CreateSolidBrush(RGB(0, 255, 0));
-    if (!green) return 1;
-    int result = run(instance);
-    DeleteObject(green);
-    return result;
+    return run(instance);
 }
