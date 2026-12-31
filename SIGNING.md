@@ -12,7 +12,7 @@ External changes require review before merging. The approver reviews the commit,
 
 Only Sight.exe built by GitHub Actions from this repository's reviewed main branch is eligible.
 The signing configuration restricts the product, company, original filename and version.
-The signing job verifies the returned Authenticode signature and release metadata before publication.
+The signing job checks the Authenticode signature, the SignPath Foundation publisher name and the release metadata. Packaging checks the executable against its verified SHA-256 digest. Only an explicit signed release request can publish a new version.
 We do not accept uploaded binaries for signing. A failed signing request blocks the signed release.
 
 ## Privacy

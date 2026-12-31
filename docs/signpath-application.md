@@ -30,9 +30,25 @@ Sight is a portable, open-source Windows desktop utility that draws a centered, 
 
 1. Connect the approved SignPath project to this repository. Limit the trusted source to the reviewed workflow on main, require manual approval for every request and restrict permissions to the assigned roles. Protect main and review workflow changes.
 2. Import [artifact.xml](../signpath/artifact.xml) in SignPath. The workflow submits the ZIP produced by upload-artifact containing only Sight.exe. The required version parameter matches the product and file version strings. Validate the configuration in the SignPath portal.
-3. Set GitHub Actions variables SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_POLICY_SLUG and SIGNPATH_ARTIFACT_SLUG to the assigned values. Store the submitter token in the GitHub Actions secret SIGNPATH_API_TOKEN. Never commit a token or private key. Set SIGNPATH_ENABLED to true only when the integration is ready.
-4. Once approved, add the required attribution to the [Code signing policy](../SIGNING.md) and keep the policy linked on every release. Use “Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)”.
-5. Bump all four version fields in src/Sight.rc together for a new version. Merge to main after review. Run Windows manually from main with the signed release box checked. Verify the commit and artifacts in SignPath before approving. The job waits for up to 30 minutes. A signed build must pass Windows signature validation before GitHub publishes it. Existing releases are never replaced.
-6. Verify the published ZIP against its checksum and inspect the extracted file with `Get-AuthenticodeSignature .\Sight.exe`. The status must be Valid and the signer must match the approved project certificate.
+3. Create a GitHub environment named `signing` and restrict deployments to the `main` branch. Store the SignPath submitter token as the environment secret `SIGNPATH_API_TOKEN`. Keep this token out of repository secrets and source control.
+4. Set the Actions variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG` and `SIGNPATH_ARTIFACT_SLUG` to the values assigned to Sight. Check that the approved certificate's simple subject name is `SignPath Foundation`. The workflow rejects other publishers.
+5. Add the required attribution to the [Code signing policy](../SIGNING.md) and keep it linked on every release. Use “Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)”.
+6. Set the **repository** variable `SIGNPATH_ENABLED` to `true` only when the integration is ready. The build checks this flag before it can enter the signing environment.
+
+## Running the Windows workflow
+
+Open [Actions → Windows](https://github.com/Yek-H/Sight/actions/workflows/windows.yml) and choose **Run workflow** on `main`. Select at most one checkbox.
+
+| Selection | Result |
+| --- | --- |
+| Neither | Build, test and package an unsigned ZIP, as on pushes and pull requests. |
+| `signed_build` | Request signing and produce a verified ZIP in Actions without creating a tag or release. |
+| `signed_release` | Request signing and publish the verified ZIP and SHA256SUMS.txt for a new version. |
+
+Use `signed_build` first. Actions artifacts in this public repository may be downloaded by other users. For a new release, update all four version fields in [Sight.rc](../src/Sight.rc) and merge the reviewed change before running `signed_release`. Existing releases are never replaced.
+
+The workflow follows [OptiScaler’s manual build](https://github.com/optiscaler/OptiScaler/blob/0a513e22e291b3bb808cbff1ee4ca260d7ee0fd2/.github/workflows/just_build.yml). It passes the unsigned artifact ID to SignPath and packages the returned binary. Sight uses its own project settings and pins the v3 action. Review the commit and artifact in SignPath before approving each request. The action waits up to 30 minutes. A failed or rejected request stops packaging and publication.
+
+Compare the ZIP's SHA-256 with the Actions summary or published checksum. After extraction, run `Get-AuthenticodeSignature .\Sight.exe` and check for status `Valid` and the expected publisher.
 
 [Integration reference](https://docs.signpath.io/trusted-build-systems/github) · [Artifact configuration examples](https://docs.signpath.io/artifact-configuration/examples)

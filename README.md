@@ -13,8 +13,8 @@ The square is **4 × 4 physical pixels**. Its four middle pixels are bright gree
 
 ## Quick start
 
-1. Download the Windows x64 ZIP and the adjacent SHA-256 checksum file. This release is unsigned.
-2. Check the ZIP with `Get-FileHash .\Sight-v0.1.2-win-x64.zip -Algorithm SHA256` in PowerShell. Compare the result with the published checksum.
+1. Download the Windows x64 ZIP and the adjacent SHA-256 checksum file. Release v0.1.2 is unsigned. Check the release notes for the signing status of later versions.
+2. In PowerShell, run `Get-FileHash .\Sight-v0.1.2-win-x64.zip -Algorithm SHA256` using the downloaded filename. Compare the result with the published checksum.
 3. Extract the archive and open `Sight.exe`. The marker appears immediately. There is no settings window or tray icon.
 
 **Open Sight.exe again to close it.** No keys are reserved. To uninstall, exit and delete the extracted files.

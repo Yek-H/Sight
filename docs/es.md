@@ -5,7 +5,7 @@
 [Descargar la última versión](https://github.com/Yek-H/Sight/releases/latest) · [Code signing policy](../SIGNING.md)
 
 Extrae el ZIP y abre `Sight.exe`. Verás un cuadrado negro de 4 × 4 píxeles con el centro verde de 2 × 2 en el monitor principal.
-Las líneas de guía de un editor no forman parte del dibujo. Esta versión se distribuye sin firma.
+Las líneas de guía de un editor no forman parte del dibujo. La versión v0.1.2 se publicó sin firma. Consulta las notas de cada versión para verificar si está firmada.
 
 **Para cerrar el marcador, vuelve a abrir Sight.exe.** No reserva ninguna tecla.
 Para quitarlo, ciérralo y borra los archivos extraídos. No requiere instalación, servicios ni permisos de administrador.

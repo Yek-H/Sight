@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      signed_build:
+        description: Sign and package for download in Actions only
+        type: boolean
+        default: false
       signed_release:
         description: Request signing and publish a new signed version after approval
         type: boolean
@@ -20,8 +24,21 @@ jobs:
     timeout-minutes: 45
     outputs:
       tag: ${{ steps.metadata.outputs.tag }}
-      signed: ${{ steps.verify.outputs.signed }}
+      version: ${{ steps.metadata.outputs.version }}
+      artifact_id: ${{ steps.unsigned.outputs.artifact-id }}
+      sha256: ${{ steps.metadata.outputs.sha256 }}
     steps:
+      - name: Check signing mode before building
+        if: inputs.signed_build || inputs.signed_release
+        shell: pwsh
+        env:
+          ENABLED: ${{ vars.SIGNPATH_ENABLED }}
+          BOTH: ${{ inputs.signed_build && inputs.signed_release }}
+        run: |
+          if ($env:BOTH -eq 'true') { throw 'Select only one signing option.' }
+          if ($env:GITHUB_REF -cne 'refs/heads/main' -or $env:GITHUB_REPOSITORY -ne 'Yek-H/Sight' -or $env:ENABLED -ne 'true') {
+            throw 'Signing requires the approved project on main and SIGNPATH_ENABLED=true.'
+          }
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
@@ -40,26 +57,43 @@ jobs:
               $v.ProductVersion -notmatch '^\d+\.\d+\.\d+\.0$') { throw 'Invalid PE metadata' }
           "version=$($v.ProductVersion)" >> $env:GITHUB_OUTPUT
           "tag=v$($v.ProductVersion -replace '\.0$','')" >> $env:GITHUB_OUTPUT
-          Get-Item build/Sight.exe | Select-Object Name,Length
+          "sha256=$((Get-FileHash build/Sight.exe -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           $image = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path build/Sight.exe).Path))
           if ($image -match 'RegisterHotKey|GetAsyncKeyState|SetWindowsHookEx|ChangeDisplaySettings') { throw 'Unexpected keyboard or display API' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         id: unsigned
         with:
-          name: sight-unsigned
+          name: Sight-${{ steps.metadata.outputs.tag }}-unsigned
+          compression-level: 9
           path: build/Sight.exe
           if-no-files-found: error
-      - name: Enforce signing prerequisites
-        if: inputs.signed_release
+
+  sign:
+    needs: build
+    if: >-
+      github.event_name == 'workflow_dispatch' && (inputs.signed_build || inputs.signed_release) &&
+      github.repository == 'Yek-H/Sight' && github.ref == 'refs/heads/main' && vars.SIGNPATH_ENABLED == 'true'
+    runs-on: windows-2022
+    environment: signing
+    timeout-minutes: 45
+    outputs:
+      artifact_id: ${{ steps.signed.outputs.artifact-id }}
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    steps:
+      - name: Check SignPath settings
         shell: pwsh
         env:
-          ENABLED: ${{ vars.SIGNPATH_ENABLED }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_POLICY_SLUG: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          SIGNPATH_ARTIFACT_SLUG: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
         run: |
-          if ($env:GITHUB_REF -ne 'refs/heads/main' -or $env:GITHUB_REPOSITORY -ne 'Yek-H/Sight' -or $env:ENABLED -ne 'true') {
-            throw 'Signed releases require the approved project on main and SIGNPATH_ENABLED=true.'
+          foreach ($key in 'SIGNPATH_API_TOKEN','SIGNPATH_ORGANIZATION_ID','SIGNPATH_PROJECT_SLUG','SIGNPATH_POLICY_SLUG','SIGNPATH_ARTIFACT_SLUG') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) { throw "Missing $key" }
           }
-      - name: Submit the executable for manual approval
-        if: inputs.signed_release && github.ref == 'refs/heads/main' && github.repository == 'Yek-H/Sight' && vars.SIGNPATH_ENABLED == 'true'
+      - name: Submit Sight.exe for manual approval
+        id: request
         uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -67,38 +101,85 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
-          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          github-artifact-id: ${{ needs.build.outputs.artifact_id }}
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 1800
           output-artifact-directory: signed
           parameters: |
-            version: "${{ steps.metadata.outputs.version }}"
-      - name: Verify signed output
-        if: inputs.signed_release
+            version: "${{ needs.build.outputs.version }}"
+      - name: Verify the signed executable before packaging
         id: verify
         shell: pwsh
         env:
-          VERSION: ${{ steps.metadata.outputs.version }}
+          VERSION: ${{ needs.build.outputs.version }}
+          REQUEST_ID: ${{ steps.request.outputs.signing-request-id }}
         run: |
-          $sig = Get-AuthenticodeSignature signed/Sight.exe
+          $sig = Get-AuthenticodeSignature -LiteralPath signed/Sight.exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode') { throw 'Invalid Authenticode signature' }
+          $publisher = $sig.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+          if ($publisher -cne 'SignPath Foundation') { throw "Unexpected publisher: $publisher" }
           $v = (Get-Item signed/Sight.exe).VersionInfo
-          if ($sig.Status -ne 'Valid' -or $v.ProductName -cne 'Sight' -or $v.OriginalFilename -cne 'Sight.exe' -or
-              $v.ProductVersion -cne $env:VERSION -or $v.FileVersion -cne $env:VERSION) { throw 'Invalid signed output' }
-          $sig.SignerCertificate.Subject
-          'signed=true' >> $env:GITHUB_OUTPUT
+          if ($v.ProductName -cne 'Sight' -or $v.OriginalFilename -cne 'Sight.exe' -or $v.CompanyName -cne 'Yek-H' -or
+              $v.ProductVersion -cne $env:VERSION -or $v.FileVersion -cne $env:VERSION) { throw 'Invalid signed PE metadata' }
+          "sha256=$((Get-FileHash signed/Sight.exe -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "Verified Sight $env:VERSION signed by $publisher (request $env:REQUEST_ID)." >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: steps.verify.outputs.signed == 'true'
+        id: signed
         with:
-          name: sight-signed
+          name: Sight-${{ needs.build.outputs.tag }}-signed
           path: signed/Sight.exe
           if-no-files-found: error
 
-  release:
-    needs: build
+  package:
+    needs: [build, sign]
     if: >-
-      github.repository == 'Yek-H/Sight' && github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'push' && needs.build.outputs.tag == 'v0.1.2' && vars.SIGNPATH_ENABLED != 'true') ||
-       (github.event_name == 'workflow_dispatch' && needs.build.outputs.signed == 'true'))
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.sign.result == 'success' ||
+       (needs.sign.result == 'skipped' && !inputs.signed_build && !inputs.signed_release))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.zip.outputs.sha256 }}
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs[needs.sign.result == 'success' && 'sign' || 'build'].outputs.artifact_id }}
+          merge-multiple: true
+          path: dist
+      - name: Package the verified executable
+        id: zip
+        env:
+          EXPECTED: ${{ needs[needs.sign.result == 'success' && 'sign' || 'build'].outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf '%s  dist/Sight.exe\n' "$EXPECTED" | sha256sum -c -
+          cp LICENSE dist/LICENSE.txt
+          sed "s|(../SIGNING.md)|(https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/SIGNING.md)|g; /marker.svg/d" docs/es.md > dist/LEEME.txt
+          sed -E "s#\((docs/es.md|SIGNING.md|SECURITY.md|LICENSE)\)#(https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/\1)#g; /marker.svg/d" README.md > dist/README.txt
+          test ! -e "Sight-$TAG-win-x64.zip"
+          zip -j "Sight-$TAG-win-x64.zip" dist/{Sight.exe,LICENSE.txt,LEEME.txt,README.txt}
+          unzip -t "Sight-$TAG-win-x64.zip"
+          unzip -p "Sight-$TAG-win-x64.zip" Sight.exe | cmp - dist/Sight.exe
+          digest=$(sha256sum "Sight-$TAG-win-x64.zip" | cut -d ' ' -f 1)
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          echo "Sight-$TAG-win-x64.zip SHA-256: $digest" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: Sight-${{ needs.build.outputs.tag }}-win-x64.zip
+          archive: false
+          if-no-files-found: error
+
+  release:
+    needs: [build, sign, package]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.signed_release && needs.sign.result == 'success' &&
+      github.repository == 'Yek-H/Sight' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -107,7 +188,6 @@ jobs:
     concurrency: sight-release
     env:
       TAG: ${{ needs.build.outputs.tag }}
-      SIGNED: ${{ needs.build.outputs.signed }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -130,22 +210,16 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: steps.check.outputs.new == 'true'
         with:
-          name: ${{ needs.build.outputs.signed == 'true' && 'sight-signed' || 'sight-unsigned' }}
-          path: dist
-      - name: Package and checksum
+          name: Sight-${{ needs.build.outputs.tag }}-win-x64.zip
+          skip-decompress: true
+      - name: Verify package and prepare release notes
         if: steps.check.outputs.new == 'true'
+        env:
+          EXPECTED: ${{ needs.package.outputs.sha256 }}
         run: |
           set -euo pipefail
-          test -s dist/Sight.exe
-          cp LICENSE dist/LICENSE.txt
-          sed "s|(../SIGNING.md)|(https://github.com/$GITHUB_REPOSITORY/blob/$TAG/SIGNING.md)|g; /marker.svg/d" docs/es.md > dist/LEEME.txt
-          sed -E "s#\((docs/es.md|SIGNING.md|SECURITY.md|LICENSE)\)#(https://github.com/$GITHUB_REPOSITORY/blob/$TAG/\1)#g; /marker.svg/d" README.md > dist/README.txt
-          zip -j "Sight-$TAG-win-x64.zip" dist/{Sight.exe,LICENSE.txt,LEEME.txt,README.txt}
-          unzip -t "Sight-$TAG-win-x64.zip"
-          sha256sum "Sight-$TAG-win-x64.zip" | tee SHA256SUMS.txt
+          printf '%s  Sight-%s-win-x64.zip\n' "$EXPECTED" "$TAG" > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
-          status="Unsigned release. Windows may show an unknown publisher warning."
-          if [[ "$SIGNED" == true ]]; then status="Authenticode signature verified on Windows."; fi
           cat > notes.md <<NOTES
           Portable Windows x64 marker. Extract the ZIP and run **Sight.exe**.
           The marker is a 4×4 black square with a 2×2 green center.
@@ -157,7 +231,7 @@ jobs:
 
           ### Code signing policy
 
-          $status
+          Windows verified the Authenticode signature on Sight.exe from SignPath Foundation.
 
           [Signing and privacy](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/SIGNING.md) · [Build and tests](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · [Español](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/es.md)
           NOTES
