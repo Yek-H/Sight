@@ -145,7 +145,7 @@ jobs:
           fi
           (cd assets && printf '%s  SHA256SUMS.txt\n' "$MANIFEST" | sha256sum --check - && sha256sum --strict --check SHA256SUMS.txt)
           cat > notes.md <<NOTES
-          The round crosshair keeps its **4-pixel diameter** and **2 × 2 green center**. The black outline now follows the curve with softer corners.
+          The green marker measures **3 pixels wide by 5 pixels tall** with an antialiased black outline. It appears nearly round when the desktop is stretched horizontally by 1.6×.
 
           Download **$ZIP** for Windows x64. Open **Sight.exe** to start the marker and open it again to close it.
 

@@ -2,19 +2,19 @@
 #include <windows.h>
 #include <stdio.h>
 
-static BOOL check_window(HWND window, int width) {
+static BOOL check_window(HWND window, int width, int height) {
     RECT rect;
     const LONG_PTR required = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
     return (GetWindowLongPtrW(window, GWL_EXSTYLE) & required) == required &&
            GetWindowRect(window, &rect) &&
-           rect.right - rect.left == width && rect.bottom - rect.top == width &&
+           rect.right - rect.left == width && rect.bottom - rect.top == height &&
            rect.left == (GetSystemMetrics(SM_CXSCREEN) - width) / 2 &&
-           rect.top == (GetSystemMetrics(SM_CYSCREEN) - width) / 2;
+           rect.top == (GetSystemMetrics(SM_CYSCREEN) - height) / 2;
 }
 
-static BOOL ready(HWND w, int width) {
+static BOOL ready(HWND w, int width, int height) {
     for (int attempt = 0; attempt < 60; ++attempt) {
-        if (IsWindowVisible(w) && check_window(w, width)) return TRUE;
+        if (IsWindowVisible(w) && check_window(w, width, height)) return TRUE;
         Sleep(50);
     }
     return FALSE;
@@ -37,8 +37,8 @@ int main(void) {
         w = NULL;
         Sleep(50);
     }
-    if (!w || !ready(w, 4)) goto done;
-    puts("Centered 4x4 click-through layered window verified.");
+    if (!w || !ready(w, 3, 5)) goto done;
+    puts("Centered 3x5 click-through layered window verified.");
     result = 3;
     PROCESS_INFORMATION second = {0};
     if (!CreateProcessW(L".\\build\\Sight.exe", NULL, NULL, NULL, FALSE, 0,

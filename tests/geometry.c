@@ -1,37 +1,38 @@
 #include <assert.h>
-#include "../src/geometry.h"
-
 #include <stdio.h>
+#include "../src/geometry.h"
 #include "../src/marker.h"
 
-// Independently sample each pixel to catch both a square and a hard cross.
+// Sample the ellipse and green rectangle independently of the pixel table.
 static void check_coverage(void) {
-    enum { samples = 256, count = samples * samples, radius = 4 * samples };
-    assert(SIGHT_SIZE == 4);
-    for (int y = 0; y < SIGHT_SIZE; ++y) {
-        for (int x = 0; x < SIGHT_SIZE; ++x) {
-            int hits = 0;
+    enum { samples = 256, count = samples * samples };
+    assert(SIGHT_WIDTH == 3 && SIGHT_HEIGHT == 5);
+    for (int y = 0; y < SIGHT_HEIGHT; ++y) {
+        for (int x = 0; x < SIGHT_WIDTH; ++x) {
+            int coverage = 0, green = 0;
             for (int j = 0; j < samples; ++j) {
-                int dy = 2 * (y * samples + j) + 1 - radius;
+                double dy = (y + (j + 0.5) / samples - 2.5) / 2.5;
                 for (int i = 0; i < samples; ++i) {
-                    int dx = 2 * (x * samples + i) + 1 - radius;
-                    if (dx * dx + dy * dy <= radius * radius) ++hits;
+                    double dx = (x + (i + 0.5) / samples - 1.5) / 1.5;
+                    if (dx * dx + dy * dy <= 1.0) ++coverage;
+                    if (dx >= -0.5 && dx <= 0.5 && dy >= -0.5 && dy <= 0.5) ++green;
                 }
             }
-            uint32_t alpha = (uint32_t)((255 * hits + count / 2) / count);
-            uint32_t rgb = hits == count ? 0x00ff00u : 0u;
-            assert(sight_pixels[y][x] == ((alpha << 24) | rgb));
+            uint32_t alpha = (uint32_t)((255 * coverage + count / 2) / count);
+            uint32_t intensity = (uint32_t)((255 * green + count / 2) / count);
+            assert(sight_pixels[y][x] == ((alpha << 24) | (intensity << 8)));
         }
     }
-    puts("All 16 pixels match circle coverage and center color.");
+    puts("All 15 pixels match the ellipse and green center.");
 }
 
 int main(void) {
     check_coverage();
     const int extents[] = {1080, 1200, 1365, 1920, 2560, 3840};
     for (int j = 0; j < 6; ++j) {
-        int delta = extents[j] - 2 * sight_origin(extents[j], 4) - 4;
-        assert(delta == 0 || delta == 1);
+        int extent = extents[j];
+        assert(sight_origin(extent, SIGHT_WIDTH) == (extent - 3) / 2);
+        assert(sight_origin(extent, SIGHT_HEIGHT) == (extent - 5) / 2);
     }
     return 0;
 }
