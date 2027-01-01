@@ -8,8 +8,8 @@
 static BOOL draw_marker(HWND hwnd) {
     BITMAPINFO info = {0};
     info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    info.bmiHeader.biWidth = SIGHT_SIZE;
-    info.bmiHeader.biHeight = -SIGHT_SIZE;
+    info.bmiHeader.biWidth = SIGHT_WIDTH;
+    info.bmiHeader.biHeight = -SIGHT_HEIGHT;
     info.bmiHeader.biPlanes = 1;
     info.bmiHeader.biBitCount = 32;
     info.bmiHeader.biCompression = BI_RGB;
@@ -24,7 +24,7 @@ static BOOL draw_marker(HWND hwnd) {
         HGDIOBJ previous = SelectObject(dc, bitmap);
         if (previous) {
             POINT origin = {0, 0};
-            SIZE size = {SIGHT_SIZE, SIGHT_SIZE};
+            SIZE size = {SIGHT_WIDTH, SIGHT_HEIGHT};
             BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
             ok = UpdateLayeredWindow(hwnd, NULL, NULL, &size, dc, &origin, 0, &blend, ULW_ALPHA);
             SelectObject(dc, previous);
@@ -36,9 +36,9 @@ static BOOL draw_marker(HWND hwnd) {
 }
 
 static void center(HWND hwnd) {
-    const int x = sight_origin(GetSystemMetrics(SM_CXSCREEN), SIGHT_SIZE);
-    const int y = sight_origin(GetSystemMetrics(SM_CYSCREEN), SIGHT_SIZE);
-    SetWindowPos(hwnd, HWND_TOPMOST, x, y, SIGHT_SIZE, SIGHT_SIZE, SWP_NOACTIVATE);
+    const int x = sight_origin(GetSystemMetrics(SM_CXSCREEN), SIGHT_WIDTH);
+    const int y = sight_origin(GetSystemMetrics(SM_CYSCREEN), SIGHT_HEIGHT);
+    SetWindowPos(hwnd, HWND_TOPMOST, x, y, SIGHT_WIDTH, SIGHT_HEIGHT, SWP_NOACTIVATE);
 }
 
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM key, LPARAM data) {
@@ -66,7 +66,7 @@ static int run(HINSTANCE instance) {
     const DWORD style = WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED |
                         WS_EX_TRANSPARENT | WS_EX_TOPMOST;
     HWND hwnd = CreateWindowExW(style, wc.lpszClassName, L"Sight", WS_POPUP,
-        0, 0, SIGHT_SIZE, SIGHT_SIZE, NULL, NULL, instance, NULL);
+        0, 0, SIGHT_WIDTH, SIGHT_HEIGHT, NULL, NULL, instance, NULL);
     if (!hwnd) return 1;
     if (!draw_marker(hwnd)) {
         DestroyWindow(hwnd);

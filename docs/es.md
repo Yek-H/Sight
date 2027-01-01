@@ -2,18 +2,20 @@
 
 ![Muestra ampliada 16 veces](marker.svg)
 
-[Descargar la última versión](https://github.com/Yek-H/Sight/releases/latest)
+[Compilaciones para Windows x64](https://github.com/Yek-H/Sight/actions/workflows/windows.yml?query=branch%3Amarker-3x5)
 
-Extrae el ZIP y abre `Sight.exe`. En el centro del monitor principal verás una mira redonda de **4 píxeles de diámetro**. Conserva el centro verde de 2 × 2 píxeles y el borde negro. El borde suavizado tiene un 91 % de opacidad en los lados y un 31 % en las esquinas.
+Inicia sesión en GitHub, abre una compilación exitosa de la mira de 3 × 5 y descarga el archivo `Sight-v0.1.6-files`.
 
-La [versión cuadrada v0.1.3](https://github.com/Yek-H/Sight/releases/tag/v0.1.3) sigue disponible. Si tienes una versión abierta, ciérrala antes de iniciar la otra.
+Extrae el ZIP y abre `Sight.exe`. La mira mide **3 píxeles de ancho por 5 de alto**. Tiene el centro verde y un borde negro suavizado. Si estiras todo el escritorio horizontalmente por un factor de 1,6, la mira se verá casi circular (4,8 × 5 píxeles). Sight no cambia la resolución ni aplica el estiramiento.
+
+También puedes usar la [mira circular de 4 × 4 de la v0.1.5](https://github.com/Yek-H/Sight/releases/tag/v0.1.5) o la [mira cuadrada de la v0.1.3](https://github.com/Yek-H/Sight/releases/tag/v0.1.3). Cierra la versión en uso antes de abrir otra.
 
 **Para cerrar el marcador, vuelve a abrir Sight.exe.** No reserva ninguna tecla.
 Para quitarlo, ciérralo y borra los archivos extraídos. No requiere instalación, servicios ni permisos de administrador.
 
 ## Verificar la descarga
 
-Descarga `SHA256SUMS.txt` de la misma versión. En PowerShell ejecuta `Get-FileHash .\Sight.exe -Algorithm SHA256` en la carpeta del ejecutable y compara el resultado con la entrada de `Sight.exe`. Si los valores difieren, no abras el archivo.
+Usa el archivo `SHA256SUMS.txt` incluido en la descarga. En PowerShell ejecuta `Get-FileHash .\Sight.exe -Algorithm SHA256` en la carpeta del ejecutable y compara el resultado con la entrada de `Sight.exe`. Si los valores difieren, no abras el archivo.
 
 ## Pantalla completa
 
